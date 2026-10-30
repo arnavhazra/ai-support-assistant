@@ -17,12 +17,12 @@ import {
   MessageSquare,
   AlertCircle,
   BookOpen,
+  ChevronDown,
 } from 'lucide-react';
 import { api, ApiError, getErrorMessage } from '../api/client.ts';
 import type { Company, Interaction, ModelInfo } from '../types/index.ts';
 import { ChatLoadingSkeleton } from '../components/Skeleton.tsx';
 import { UploadModal } from '../components/UploadModal.tsx';
-import { MockModeBadge } from '../components/MockModeBadge.tsx';
 
 export const ChatView: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -205,17 +205,16 @@ export const ChatView: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       {/* Page Header */}
       <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
             Support Chat Copilot
-            <MockModeBadge />
           </h1>
           <p className="mt-1 text-sm text-gray-600">
             Generate policy-compliant customer responses grounded in company support guidelines
           </p>
         </div>
 
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden lg:flex items-center gap-3 flex-shrink-0">
           <Link
             to="/history"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors shadow-sm"
@@ -248,20 +247,25 @@ export const ChatView: React.FC = () => {
                 <label htmlFor="company-select" className="block text-xs font-medium text-gray-700 mb-1">
                   Active Client / Organization
                 </label>
-                <select
-                  id="company-select"
-                  value={selectedCompanyId}
-                  onChange={(e) => handleCompanyChange(e.target.value)}
-                  disabled={isLoadingCompanies}
-                  className="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 py-2.5 px-3 text-sm border transition-colors"
-                >
-                  <option value="">-- Select a company --</option>
-                  {companies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    id="company-select"
+                    value={selectedCompanyId}
+                    onChange={(e) => handleCompanyChange(e.target.value)}
+                    disabled={isLoadingCompanies}
+                    className="w-full appearance-none rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 py-2.5 pl-3 pr-10 text-sm border transition-colors"
+                  >
+                    <option value="">-- Select a company --</option>
+                    {companies.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
+                    <ChevronDown className="w-4 h-4" />
+                  </div>
+                </div>
               </div>
 
               {/* Active Guideline Status Indicator */}
@@ -344,22 +348,26 @@ export const ChatView: React.FC = () => {
               {/* Model Selection */}
               {models.length > 0 && (
                 <div>
-                  <label htmlFor="model-select" className="block text-xs font-medium text-gray-700 mb-1 flex items-center justify-between">
-                    <span>AI Model</span>
-                    <span className="text-[11px] text-gray-500 font-normal">Provider & reasoning</span>
+                  <label htmlFor="model-select" className="block text-xs font-medium text-gray-700 mb-1">
+                    AI Model
                   </label>
-                  <select
-                    id="model-select"
-                    value={selectedModel}
-                    onChange={(e) => setSelectedModel(e.target.value)}
-                    className="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 py-2.5 px-3 text-sm border transition-colors"
-                  >
-                    {models.map((m) => (
-                      <option key={m.id} value={m.id} disabled={!m.is_available}>
-                        {m.name} {!m.is_available ? '(No API key)' : m.is_default ? '(Default)' : ''}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      id="model-select"
+                      value={selectedModel}
+                      onChange={(e) => setSelectedModel(e.target.value)}
+                      className="w-full appearance-none rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 py-2.5 pl-3 pr-10 text-sm border transition-colors"
+                    >
+                      {models.map((m) => (
+                        <option key={m.id} value={m.id} disabled={!m.is_available}>
+                          {m.name} {!m.is_available ? '(No API key)' : m.is_default ? '(Default)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
+                      <ChevronDown className="w-4 h-4" />
+                    </div>
+                  </div>
                   {models.find((m) => m.id === selectedModel)?.description && (
                     <p className="text-[11px] text-gray-500 mt-1 leading-snug">
                       {models.find((m) => m.id === selectedModel)?.description}

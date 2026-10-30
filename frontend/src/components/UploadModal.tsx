@@ -128,7 +128,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
         {/* Backdrop */}
         <div
-          className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"
+          className="fixed inset-0 bg-gray-900/70 transition-opacity"
           onClick={onClose}
         />
 

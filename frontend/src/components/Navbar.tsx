@@ -59,7 +59,7 @@ export const Navbar: React.FC = () => {
             </NavLink>
 
             {/* Desktop Navigation Links */}
-            <div className="hidden sm:ml-8 sm:flex sm:space-x-4">
+            <div className="hidden md:flex md:ml-8 md:space-x-4">
               {navLinks.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -83,13 +83,13 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Right section: User pill + Sign Out */}
-          <div className="hidden sm:flex sm:items-center sm:space-x-3">
+          <div className="hidden md:flex md:items-center md:space-x-3">
             <MockModeBadge />
             <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-full text-xs text-gray-700">
               <div className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-medium">
                 <UserIcon className="w-3 h-3" />
               </div>
-              <span className="font-medium truncate max-w-[180px]">{user?.email || 'agent'}</span>
+              <span className="font-medium truncate max-w-[120px] lg:max-w-[180px]">{user?.email || 'agent'}</span>
             </div>
 
             <button
@@ -103,7 +103,7 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Mobile menu button */}
-          <div className="flex items-center sm:hidden">
+          <div className="flex items-center md:hidden">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               type="button"
@@ -119,7 +119,7 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile menu dropdown */}
       {mobileMenuOpen && (
-        <div className="sm:hidden border-t border-gray-200 bg-white px-2 pt-2 pb-3 space-y-1 shadow-lg">
+        <div className="md:hidden border-t border-gray-200 bg-white px-2 pt-2 pb-3 space-y-1 shadow-lg">
           {navLinks.map((item) => {
             const Icon = item.icon;
             return (

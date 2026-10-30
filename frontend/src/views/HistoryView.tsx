@@ -11,6 +11,7 @@ import {
   AlertCircle,
   FileText,
   RotateCcw,
+  ChevronDown,
 } from 'lucide-react';
 import { api, getErrorMessage, isInteractionComplete } from '../api/client.ts';
 import type { Company, Interaction } from '../types/index.ts';
@@ -179,7 +180,7 @@ export const HistoryView: React.FC = () => {
                 setSelectedCompanyId(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full sm:w-auto rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 text-sm py-2 px-3 border transition-colors"
+              className="w-full sm:w-auto appearance-none rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 text-sm py-2 pl-3 pr-8 border transition-colors"
             >
               <option value="">All Companies</option>
               {companies.map((c) => (
@@ -188,6 +189,9 @@ export const HistoryView: React.FC = () => {
                 </option>
               ))}
             </select>
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400">
+              <ChevronDown className="w-4 h-4" />
+            </div>
           </div>
 
           {(selectedCompanyId || searchTerm) && (

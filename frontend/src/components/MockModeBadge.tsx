@@ -21,12 +21,8 @@ const LABELS: Record<string, { text: string; className: string }> = {
     text: 'Mock AI mode',
     className: 'bg-amber-100 text-amber-800 border-amber-200',
   },
-  openrouter: {
-    text: 'OpenRouter',
-    className: 'bg-indigo-100 text-indigo-700 border-indigo-200',
-  },
-  gemini: {
-    text: 'Gemini',
+  live: {
+    text: 'Live AI',
     className: 'bg-indigo-100 text-indigo-700 border-indigo-200',
   },
 };
@@ -50,7 +46,7 @@ export const MockModeBadge: React.FC = () => {
 
   if (provider === null) return null;
 
-  const label = LABELS[provider] ?? LABELS.gemini;
+  const label = provider === 'mock' ? LABELS.mock : LABELS.live;
   return (
     <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${label.className}`}>
       {label.text}
