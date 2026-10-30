@@ -86,8 +86,9 @@ export const ChatView: React.FC = () => {
         if (!ignore) {
           setCompanies(companiesData);
           setModels(modelsData);
-          if (modelsData.length > 0) {
-            const def = modelsData.find((m) => m.is_default) || modelsData[0];
+          const available = modelsData.filter((m) => m.is_available);
+          const def = available.find((m) => m.is_default) || available[0];
+          if (def) {
             setSelectedModel((prev) => prev || def.id);
           }
           const paramCompanyId = searchParams.get('company_id');
@@ -358,6 +359,9 @@ export const ChatView: React.FC = () => {
                       onChange={(e) => setSelectedModel(e.target.value)}
                       className="w-full appearance-none rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 py-2.5 pl-3 pr-10 text-sm border transition-colors"
                     >
+                      {!models.some((m) => m.is_available) && (
+                        <option value="">Mock reply (no API key)</option>
+                      )}
                       {models.map((m) => (
                         <option key={m.id} value={m.id} disabled={!m.is_available}>
                           {m.name} {!m.is_available ? '(No API key)' : m.is_default ? '(Default)' : ''}

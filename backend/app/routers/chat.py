@@ -25,14 +25,15 @@ def create_chat(
     """Generate advice for one customer message and save the interaction."""
     settings = get_settings()
 
-    if payload.model:
+    # Mock mode has no key. Ignore a catalog id and answer with the mock.
+    # A live provider still rejects a catalog id whose own key is missing.
+    if payload.model and not isinstance(provider, MockProvider):
         if not is_model_key_available(payload.model, settings):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"API key for model '{payload.model}' is not configured.",
             )
-        if not isinstance(provider, MockProvider):
-            provider = build_catalog_provider(payload.model, settings)
+        provider = build_catalog_provider(payload.model, settings)
 
     interaction = create_chat_interaction(
         db,

@@ -21,7 +21,7 @@ Seed loads two companies, Bookshop and VPN SaaS, from `bookshop_support_guidelin
 
 Postgres uses the demo account `postgres` / `postgres` and the database `support_assistant`. Those values match `.env.example`. Compose sets `DATABASE_URL` inside the backend container to the hostname `database`. The published port `5432` is for a host-side API.
 
-`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. `LLM_PROVIDER` is `gemini`, `openrouter`, or `mock`. Keys are read from the shell or from the gitignored root `.env`. An empty key for the selected provider selects `MockProvider` even when `USE_MOCK_LLM` is `false`. Set `USE_MOCK_LLM=true` to force the mock while a key is present. Do not commit a real key.
+`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. `LLM_PROVIDER` is `gemini`, `openrouter`, or `mock`. Copy `.env.example` to a gitignored `.env` at the repo root and set `GEMINI_API_KEY` or `OPENROUTER_API_KEY`. Compose reads those names from the root `.env` or the shell. An empty key for the selected provider selects `MockProvider` even when `USE_MOCK_LLM` is `false`. In that mode a chat still answers, and a requested model id is ignored. Set `USE_MOCK_LLM=true` to force the mock while a key is present. Do not commit a real key.
 
 The static HTML that shipped with the task is in `docs/ui-boilerplate/`. The running UI is the React app.
 
@@ -40,7 +40,7 @@ uv run python seed.py
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Copy `backend/.env.example` to `backend/.env` if you want a key or a Postgres URL. The existing gitignored `.env` files are already present on this machine. Leave the key empty to stay on the mock.
+Copy `backend/.env.example` to `backend/.env` when you run uvicorn on the host. Set `GEMINI_API_KEY` or `OPENROUTER_API_KEY` there, or leave both empty to stay on the mock. Compose does not read `backend/.env`. It reads the root `.env`.
 
 To point the host API at Compose Postgres, start only the database and set:
 
@@ -90,7 +90,7 @@ The provider must return `AssistantReply`: `recommended_response`, `internal_gui
 
 ### MockProvider when there is no key
 
-`resolve_provider_kind` in `deps.py` returns `mock` when `USE_MOCK_LLM` is true, when `LLM_PROVIDER` is `mock`, or when the selected provider has no key. Otherwise `gemini` is the default, and `openrouter` is the same `LLMProvider` with a different client. If `LLM_PROVIDER` is `gemini` and that key is empty, an OpenRouter key is used before falling through to the mock. The mock echoes a short prefix of the customer message, cites the first line of the guideline in the prompt, and escalates when the text contains "escalate" or "legal". Tests override `get_llm_provider` and use in-memory SQLite, so pytest needs neither a key nor Postgres. `GET /health` reports `provider` and `mock_mode`. The navbar badge follows `provider`. Put a key in the environment and leave the flag false to call a real model.
+`resolve_provider_kind` in `deps.py` returns `mock` when `USE_MOCK_LLM` is true, when `LLM_PROVIDER` is `mock`, or when the selected provider has no key. Otherwise `gemini` is the default, and `openrouter` is the same `LLMProvider` with a different client. If `LLM_PROVIDER` is `gemini` and that key is empty, an OpenRouter key is used before falling through to the mock. The mock echoes a short prefix of the customer message, cites the first line of the guideline in the prompt, and escalates when the text contains "escalate" or "legal". A `model` id sent while the process is on the mock is ignored, and the saved `model_name` is `mock`. A live provider returns 400 when the requested catalog model's key is missing. Tests override `get_llm_provider` and use in-memory SQLite, so pytest needs neither a key nor Postgres. `GET /health` reports `provider` and `mock_mode`. The navbar badge follows `provider`. Put a key in the environment and leave the flag false to call a real model.
 
 ### Bearer token in localStorage
 
@@ -124,7 +124,7 @@ Every route below requires `Authorization: Bearer`, except `GET /health`.
 | `GET` | `/api/interactions` | `company_id`, `q`, `page`, `page_size`. Case-insensitive search, newest first |
 | `GET` | `/api/interactions/{id}` | Full interaction |
 
-Chat with no guideline returns 409. The optional `model` field must be an ID from `backend/app/llm/catalog.py` (`gemini-3.5-flash-lite`, `google/gemini-2.5-flash`, `meta-llama/llama-3.3-70b-instruct`); omitted means the process default. A Gemini outage or a bad model payload returns 502 or 503 with the detail `AI provider unavailable, try again`. The handler does not return the SDK message.
+Chat with no guideline returns 409. The optional `model` field must be an ID from `backend/app/llm/catalog.py` (`gemini-3.5-flash-lite`, `google/gemini-2.5-flash`, `meta-llama/llama-3.3-70b-instruct`); omitted means the process default. On the mock that id is ignored. With a live provider, a catalog id whose key is missing returns 400. A Gemini outage or a bad model payload returns 502 or 503 with the detail `AI provider unavailable, try again`. The handler does not return the SDK message.
 
 The React routes are `/login`, `/chat`, `/companies`, `/companies/new`, and `/history`. History detail opens in a modal.
 

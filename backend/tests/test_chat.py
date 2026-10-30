@@ -286,7 +286,23 @@ def test_chat_model_selection_validation(client, auth_headers, monkeypatch):
     assert unknown.status_code == 422
     assert "Unsupported model" in unknown.text
 
-    # 2. Known model with missing key returns 400
+    # 2. Mock provider ignores a catalog id and still answers
+    mock_reply = client.post(
+        "/api/companies/1/chat",
+        headers=auth_headers,
+        json={"customer_message": "Hello from mock", "model": "gemini-3.5-flash-lite"},
+    )
+    assert mock_reply.status_code == 200
+    assert mock_reply.json()["model_name"] == "mock"
+
+    # 3. A live provider with a missing key for the requested model returns 400
+    class Live:
+        model_name = "live"
+
+        def generate_advice(self, system_instruction: str, customer_message: str) -> None:
+            raise AssertionError("generate_advice should not run without a key")
+
+    app.dependency_overrides[get_llm_provider] = lambda: Live()
     settings = get_settings()
     monkeypatch.setattr(settings, "USE_MOCK_LLM", False)
     monkeypatch.setattr(settings, "OPENROUTER_API_KEY", None)
@@ -297,8 +313,9 @@ def test_chat_model_selection_validation(client, auth_headers, monkeypatch):
     )
     assert missing_key.status_code == 400
     assert "API key for model 'google/gemini-2.5-flash' is not configured." in missing_key.json()["detail"]
+    app.dependency_overrides[get_llm_provider] = lambda: MockProvider()
 
-    # 3. Omitted model works with standard mock
+    # 4. Omitted model works with standard mock
     ok = client.post(
         "/api/companies/1/chat",
         headers=auth_headers,
