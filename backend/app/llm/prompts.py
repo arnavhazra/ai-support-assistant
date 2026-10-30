@@ -1,6 +1,6 @@
 """Prompt assembly. The guideline is the only policy source."""
 
-SYSTEM_INSTRUCTION_TEMPLATE = """You are a support assistant helping a human agent. Use only the company guideline below. Never invent policy, prices, timelines, exceptions, or procedures that the guideline does not state.
+SYSTEM_INSTRUCTION_TEMPLATE = """You are a support assistant helping a human agent at {company_name}. Use only the company guideline below. Never invent policy, prices, timelines, exceptions, or procedures that the guideline does not state.
 
 If the guideline does not cover the customer's situation, set needs_escalation to true, explain the gap in internal_guidance, and do not guess a policy in recommended_response.
 
@@ -20,15 +20,29 @@ COMPANY GUIDELINE (the only source of policy):
 
 _OPEN = "<<<UNTRUSTED_CUSTOMER_MESSAGE>>>"
 _CLOSE = "<<<END_UNTRUSTED_CUSTOMER_MESSAGE>>>"
+GUIDELINE_MARKER = "COMPANY GUIDELINE (the only source of policy):"
 
 
-def render_system_instruction(guideline_text: str) -> str:
-    """Fill the system prompt with the active guideline.
+def render_system_instruction(guideline_text: str, company_name: str) -> str:
+    """Fill the system prompt with the company name and the active guideline.
 
-    Uses replacement rather than str.format so braces in the guideline
-    (for example "{order_id}") are preserved.
+    Company name is replaced first, then the guideline, so braces in the
+    guideline (for example "{order_id}") stay literal.
     """
-    return SYSTEM_INSTRUCTION_TEMPLATE.replace("{guideline_text}", guideline_text)
+    named = SYSTEM_INSTRUCTION_TEMPLATE.replace("{company_name}", company_name)
+    return named.replace("{guideline_text}", guideline_text)
+
+
+def guideline_opening_line(system_instruction: str) -> str:
+    """First non-empty line of the guideline body inside a rendered prompt."""
+    text = system_instruction or ""
+    if GUIDELINE_MARKER in text:
+        text = text.split(GUIDELINE_MARKER, 1)[1]
+    for line in text.splitlines():
+        cleaned = line.strip()
+        if cleaned:
+            return cleaned[:160]
+    return "Active guideline"
 
 
 def wrap_customer_message(msg: str) -> str:

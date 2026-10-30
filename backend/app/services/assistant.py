@@ -29,7 +29,7 @@ def create_chat_interaction(
             detail="No guideline uploaded for this company. Upload guidelines first.",
         )
 
-    system_instruction = render_system_instruction(guideline.content)
+    system_instruction = render_system_instruction(guideline.content, company.name)
     started = time.perf_counter()
     reply = provider.generate_advice(system_instruction, customer_message)
     latency_ms = max(0, int((time.perf_counter() - started) * 1000))

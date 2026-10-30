@@ -21,6 +21,10 @@ export const CompaniesView: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCompanyForUpload, setSelectedCompanyForUpload] = useState<Company | null>(null);
+  const [versionsFor, setVersionsFor] = useState<string | null>(null);
+  const [versions, setVersions] = useState<Company['guidelines']>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionsError, setVersionsError] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const loadCompanies = useCallback(async () => {
@@ -57,6 +61,26 @@ export const CompaniesView: React.FC = () => {
       ignore = true;
     };
   }, []);
+
+  const toggleVersions = async (companyId: string | number) => {
+    const key = String(companyId);
+    if (versionsFor === key) {
+      setVersionsFor(null);
+      return;
+    }
+    setVersionsFor(key);
+    setVersionsLoading(true);
+    setVersionsError(null);
+    try {
+      const detail = await api.companies.get(key);
+      setVersions(detail.guidelines ?? []);
+    } catch (err) {
+      setVersions([]);
+      setVersionsError(getErrorMessage(err, 'Could not load guideline versions.'));
+    } finally {
+      setVersionsLoading(false);
+    }
+  };
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return 'Recently';
@@ -175,14 +199,51 @@ export const CompaniesView: React.FC = () => {
                       Chat with Copilot
                     </button>
                     <button
+                      type="button"
                       onClick={() => setSelectedCompanyForUpload(company)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 text-xs font-semibold rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-colors shadow-2xs"
                     >
                       <Upload className="w-3.5 h-3.5 text-gray-500" />
                       {hasGuideline ? 'Replace Guidelines' : 'Upload Guidelines'}
                     </button>
+                    <button
+                      type="button"
+                      aria-expanded={versionsFor === String(company.id)}
+                      onClick={() => void toggleVersions(company.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 text-xs font-semibold rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-colors shadow-2xs"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-gray-500" />
+                      Versions
+                    </button>
                   </div>
                 </div>
+
+                {versionsFor === String(company.id) ? (
+                  <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+                    {versionsLoading ? (
+                      <p className="text-xs text-gray-500">Loading versions…</p>
+                    ) : versionsError ? (
+                      <p className="text-xs text-red-700">{versionsError}</p>
+                    ) : versions && versions.length > 0 ? (
+                      <ul className="space-y-1">
+                        {versions.map((version) => (
+                          <li key={version.id} className="text-xs text-gray-700 flex items-center justify-between gap-3">
+                            <span>
+                              v{version.version} · {version.filename}
+                              {version.version === guideline?.version ? ' · active' : ''}
+                            </span>
+                            <span className="text-gray-500">
+                              {version.char_count != null ? `${version.char_count} chars` : ''}
+                              {version.created_at ? ` · ${formatDate(version.created_at)}` : ''}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-gray-500">No versions yet.</p>
+                    )}
+                  </div>
+                ) : null}
 
                 {/* Bottom Row Details matching mock */}
                 <div className="mt-3 pt-3 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between text-xs text-gray-500 gap-2">

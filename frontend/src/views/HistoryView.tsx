@@ -293,6 +293,11 @@ export const HistoryView: React.FC = () => {
                         <p className="truncate" title={item.customer_message}>
                           {item.customer_message}
                         </p>
+                        {item.recommended_response ? (
+                          <p className="truncate text-[11px] text-gray-500 mt-0.5" title={item.recommended_response}>
+                            {item.recommended_response}
+                          </p>
+                        ) : null}
                         {item.guideline_version != null && (
                           <p className="text-[11px] text-indigo-600 mt-1">
                             Answered with v{item.guideline_version}

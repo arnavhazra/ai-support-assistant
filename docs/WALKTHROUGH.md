@@ -2,20 +2,20 @@
 
 Say this out loud while you click. Keep the editor on the second half.
 
-1. **Run.** From the repo root, `docker compose up --build`. When the frontend is healthy, open http://localhost:3000. If you are already developing locally, `uv run uvicorn` on port 8000 and `pnpm dev` on port 5173 is the same app. Mention that an empty `GEMINI_API_KEY` means MockProvider, model id `gemini-3.5-flash` when a key is set.
+1. **Run.** From the repo root, `docker compose up --build`. When the frontend is healthy, open http://localhost:3000. If you are already developing locally, `uv run uvicorn` on port 8000 and `pnpm dev` on port 5173 is the same app. Mention that an empty key for the selected provider means MockProvider. The default model id is `gemini-3.5-flash-lite`. `LLM_PROVIDER=openrouter` uses the same reply shape through OpenRouter.
 
-2. **Log in.** Email `agent@screening.test`, password `ScreeningPass2026!`. The client posts the OAuth2 form (`username` is the email, `password` is the password). The JWT lands in `localStorage` as `toptal_auth_token`. The navbar badge says Mock AI mode when no Gemini key is set.
+2. **Log in.** Email `agent@screening.test`, password `ScreeningPass2026!`. The client posts the OAuth2 form (`username` is the email, `password` is the password). The JWT lands in `localStorage` as `toptal_auth_token`. The navbar badge reads Mock AI mode, Gemini, or OpenRouter from `GET /health`.
 
 3. **Guidelines.** Open Companies. Bookshop and VPN SaaS are already seeded from the two `.txt` files at the repo root, each at version 1. Upload another `.txt`, `.md`, or `.pdf` under 5 MB and show the version number going up. The server limit is `settings.MAX_GUIDELINE_BYTES` (5 MB), defined in `backend/app/config.py` and enforced in `backend/app/services/guidelines.py`. The upload modal in `frontend/src/components/UploadModal.tsx` and `frontend/src/views/AddCompanyView.tsx` uses the same 5 MB ceiling (`MAX_FILE_SIZE`).
 
-4. **Chat.** Open Chat, pick Bookshop, paste a customer message, and send. The card splits into the customer-ready reply, internal guidance, citations, and an escalation banner. A message with no guideline for that company returns 409.
+4. **Chat.** Open Chat, pick Bookshop, and click View guideline so the policy text is on screen. Paste a customer message and send. The card splits into the customer-ready reply, internal guidance, citations, and an escalation banner. A message with no guideline for that company returns 409. On Companies, Versions lists every upload. The highest version is the one chat uses.
 
 5. **History.** Open History, filter by company, search, and open a row. The detail is `InteractionModal`, which calls `GET /api/interactions/{id}`. Point at the guideline version stored on that row.
 
 6. **Then the code, in this order.**
-   - `backend/app/deps.py`: `get_current_user`, `get_verified_company` (any logged-in user, 404 if the company is missing), `get_llm_provider`.
-   - `backend/app/services/assistant.py`: highest `version` wins, 409 if none, prompt, provider, save `ChatInteraction` with `model_name` and `latency_ms`.
-   - `backend/app/llm/`: `base.py` (`AssistantReply`, `LLMProvider`), `prompts.py` (guideline in the system instruction, customer text between delimiters), `gemini.py` (sync client, 502/503 mapping), `mock.py`.
+   - `backend/app/deps.py`: `get_current_user`, `get_verified_company` (any logged-in user, 404 if the company is missing), `resolve_provider_kind`, `get_llm_provider`.
+   - `backend/app/services/assistant.py`: highest `version` wins, 409 if none, prompt includes the company name, provider, save `ChatInteraction` with `model_name` and `latency_ms`.
+   - `backend/app/llm/`: `base.py` (`AssistantReply`, `LLMProvider`), `prompts.py` (guideline in the system instruction, customer text between delimiters), `gemini.py` and `openrouter.py` (sync calls, 502/503 mapping), `mock.py` (cites the guideline's first line).
    - `backend/app/models.py`: `User`, `Company`, `Guideline` unique on `(company_id, version)`, `ChatInteraction`.
 
 Stop at about five minutes. Offer one live change from the list below.
@@ -95,6 +95,6 @@ Each one is the seam to touch. Fill it in during the call. Do not rebuild the ap
 
 **Prompt injection.** The customer message is untrusted. `wrap_customer_message` in `llm/prompts.py` puts it between `<<<UNTRUSTED_CUSTOMER_MESSAGE>>>` markers, strips those markers if the customer typed them, and the system instruction says to ignore instructions inside the block. The guideline stays in the system instruction, outside the block. This is a boundary, and a determined attacker can still try to confuse the model. The server still saves only a validated `AssistantReply`.
 
-**If Gemini fails.** `GeminiProvider` maps server errors, timeouts, HTTP 429, and transport errors to `LLMProviderError` with status 503. Other API errors and invalid JSON become 502. `main.py` turns that into `{"detail": "AI provider unavailable, try again"}` and does not return the SDK body. The UI already treats 502 as a failed request. Nothing is written to `chat_interactions` unless `generate_advice` returns a valid reply.
+**If Gemini fails.** `GeminiProvider` maps server errors, timeouts, HTTP 429, and transport errors to `LLMProviderError` with status 503. Other API errors and invalid JSON become 502. `OpenRouterProvider` uses the same mapping. `main.py` turns that into `{"detail": "AI provider unavailable, try again"}` and does not return the provider body. The UI already treats 502 as a failed request. Nothing is written to `chat_interactions` unless `generate_advice` returns a valid reply. A 429 on the free Gemini tier is the daily cap. Set `LLM_PROVIDER=openrouter` and restart, or set `USE_MOCK_LLM=true`. The mock still cites the first line of the loaded guideline.
 
 **How to scale it.** The API is stateless aside from the database, so more uvicorn workers or more containers sit behind a load balancer. Postgres stays the shared state. The mock rate-limit dict would move to Redis. Long guidelines move to `pgvector` once they outgrow the prompt. The Gemini call is the slow part. The thread pool keeps it off the event loop. A queue in front of chat is the step after that, if latency or provider rate limits become the bottleneck. Streaming is a product change, after the JSON row is already saved.

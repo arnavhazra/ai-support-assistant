@@ -9,6 +9,7 @@ from app.deps import get_llm_provider
 from app.llm.base import AssistantReply, LLMProviderError
 from app.llm.gemini import GeminiProvider, reply_from_response
 from app.llm.mock import MockProvider
+from app.llm.openrouter import OpenRouterProvider, parse_reply_text
 from app.llm.prompts import render_system_instruction, wrap_customer_message
 from app.main import app
 
@@ -86,7 +87,9 @@ def test_chat_with_guideline_saves_interaction(client, auth_headers):
     assert data["customer_message"] == message
     assert message in data["recommended_response"]
     assert data["internal_guidance"]
-    assert data["citations"] == ["Active guideline"]
+    assert data["citations"] == [
+        "Version 2 policy: shipping delays are checked against tracking."
+    ]
     assert data["needs_escalation"] is False
     assert data["requires_escalation"] is False
     assert data["model_name"] == "mock"
@@ -111,7 +114,7 @@ def test_escalate_and_legal_keywords_set_needs_escalation(client, auth_headers):
     assert body["needs_escalation"] is True
     assert body["requires_escalation"] is True
     assert "Please ESCALATE this damaged order" in body["recommended_response"]
-    assert body["citations"] == ["Escalation policy"]
+    assert body["citations"] == ["Support guideline rules:"]
 
     legal = client.post(
         "/api/companies/1/chat",
@@ -297,8 +300,10 @@ def test_chat_validation_and_provider_errors(client, auth_headers):
 
 def test_prompt_is_grounded_and_wraps_untrusted_text():
     instruction = render_system_instruction(
-        "Refunds within 30 days. Placeholder {order_id} stays literal."
+        "Refunds within 30 days. Placeholder {order_id} stays literal.",
+        "Bookshop",
     )
+    assert "Bookshop" in instruction
     assert "Refunds within 30 days." in instruction
     assert "{order_id}" in instruction
     assert "Never invent policy" in instruction
@@ -314,14 +319,18 @@ def test_prompt_is_grounded_and_wraps_untrusted_text():
 
 def test_mock_provider_is_deterministic():
     provider = MockProvider()
-    normal = provider.generate_advice("system", "Where is my package?")
-    again = provider.generate_advice("other system", "Where is my package?")
+    instruction = render_system_instruction("Refunds within 30 days.", "Bookshop")
+    normal = provider.generate_advice(instruction, "Where is my package?")
+    again = provider.generate_advice(instruction, "Where is my package?")
     assert normal == again
     assert normal.needs_escalation is False
+    assert normal.citations == ["Refunds within 30 days."]
+    assert "Mock mode" in normal.internal_guidance
     assert "Where is my package?" in normal.recommended_response
 
-    escalated = provider.generate_advice("system", "LEGAL review")
+    escalated = provider.generate_advice(instruction, "LEGAL review")
     assert escalated.needs_escalation is True
+    assert "human specialist" in escalated.internal_guidance
 
 
 def test_reply_parsing_and_gemini_error_mapping():
@@ -355,7 +364,7 @@ def test_reply_parsing_and_gemini_error_mapping():
             raise httpx.ConnectError("network down token=supersecret")
 
     provider = GeminiProvider.__new__(GeminiProvider)
-    provider.model_name = "gemini-3.5-flash"
+    provider.model_name = "gemini-3.6-flash"
     provider._client = SimpleNamespace(models=FakeModels())
 
     with pytest.raises(LLMProviderError) as unavailable:
@@ -363,7 +372,7 @@ def test_reply_parsing_and_gemini_error_mapping():
     assert unavailable.value.status_code == 503
     assert unavailable.value.__cause__ is None
     assert "supersecret" not in str(unavailable.value)
-    assert captured["model"] == "gemini-3.5-flash"
+    assert captured["model"] == "gemini-3.6-flash"
     assert captured["temperature"] == 0.2
     assert captured["mime"] == "application/json"
     assert captured["schema"] is AssistantReply
@@ -381,24 +390,50 @@ def test_reply_parsing_and_gemini_error_mapping():
     assert "hidden" not in str(server_error.value)
 
 
+def test_openrouter_strips_a_json_fence():
+    raw = AssistantReply(
+        recommended_response="Use the guideline.",
+        internal_guidance="Cite the refund section.",
+        citations=["Refunds"],
+        needs_escalation=False,
+    )
+    fenced = "```json\n" + raw.model_dump_json() + "\n```"
+    assert parse_reply_text(fenced) == raw
+    with pytest.raises(LLMProviderError):
+        parse_reply_text("not-json")
+
+
 def test_provider_selection_never_uses_a_real_key(monkeypatch):
-    assert Settings.model_fields["GEMINI_MODEL"].default == "gemini-3.5-flash"
+    assert Settings.model_fields["GEMINI_MODEL"].default == "gemini-3.5-flash-lite"
+    assert Settings.model_fields["OPENROUTER_MODEL"].default == "google/gemini-2.5-flash"
     settings = get_settings()
     monkeypatch.setattr(settings, "USE_MOCK_LLM", True)
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "unit-test-dummy")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "unit-test-dummy")
     assert isinstance(get_llm_provider(), MockProvider)
 
     monkeypatch.setattr(settings, "USE_MOCK_LLM", False)
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "   ")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "   ")
     assert isinstance(get_llm_provider(), MockProvider)
 
     monkeypatch.setattr(settings, "GEMINI_API_KEY", None)
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", None)
     assert isinstance(get_llm_provider(), MockProvider)
 
-    monkeypatch.setattr(settings, "USE_MOCK_LLM", False)
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "unit-test-dummy")
-    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.5-flash")
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.6-flash")
     provider = get_llm_provider()
     assert isinstance(provider, GeminiProvider)
-    assert provider.model_name == "gemini-3.5-flash"
+    assert provider.model_name == "gemini-3.6-flash"
     assert "unit-test-dummy" not in repr(provider)
+
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "openrouter")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "unit-test-dummy")
+    monkeypatch.setattr(settings, "OPENROUTER_MODEL", "google/gemini-2.5-flash")
+    routed = get_llm_provider()
+    assert isinstance(routed, OpenRouterProvider)
+    assert routed.model_name == "google/gemini-2.5-flash"
+    assert "unit-test-dummy" not in repr(routed)

@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client.ts';
 
-let healthRequest: Promise<boolean> | null = null;
+let healthRequest: Promise<string> | null = null;
 
-function loadMockMode(): Promise<boolean> {
+function loadProvider(): Promise<string> {
   if (!healthRequest) {
     healthRequest = api.health
       .get()
-      .then((health) => Boolean(health.mock_mode))
+      .then((health) => health.provider || (health.mock_mode ? 'mock' : 'gemini'))
       .catch((err: unknown) => {
         healthRequest = null;
         throw err;
@@ -16,36 +16,44 @@ function loadMockMode(): Promise<boolean> {
   return healthRequest;
 }
 
+const LABELS: Record<string, { text: string; className: string }> = {
+  mock: {
+    text: 'Mock AI mode',
+    className: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  openrouter: {
+    text: 'OpenRouter',
+    className: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+  },
+  gemini: {
+    text: 'Gemini',
+    className: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+  },
+};
+
 export const MockModeBadge: React.FC = () => {
-  const [mockMode, setMockMode] = useState<boolean | null>(null);
+  const [provider, setProvider] = useState<string | null>(null);
 
   useEffect(() => {
     let ignore = false;
-    loadMockMode()
-      .then((isMock) => {
-        if (!ignore) setMockMode(isMock);
+    loadProvider()
+      .then((name) => {
+        if (!ignore) setProvider(name);
       })
       .catch(() => {
-        if (!ignore) setMockMode(null);
+        if (!ignore) setProvider(null);
       });
     return () => {
       ignore = true;
     };
   }, []);
 
-  if (mockMode === null) return null;
+  if (provider === null) return null;
 
-  if (mockMode) {
-    return (
-      <span className="text-xs font-semibold px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-full border border-amber-200">
-        Mock AI mode
-      </span>
-    );
-  }
-
+  const label = LABELS[provider] ?? LABELS.gemini;
   return (
-    <span className="text-xs font-semibold px-2.5 py-0.5 bg-indigo-100 text-indigo-700 rounded-full border border-indigo-200">
-      Gemini
+    <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${label.className}`}>
+      {label.text}
     </span>
   );
 };

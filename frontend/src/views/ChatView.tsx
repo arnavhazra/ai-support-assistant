@@ -36,6 +36,10 @@ export const ChatView: React.FC = () => {
   const [errorLinksToCompanies, setErrorLinksToCompanies] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
+  const [guidelineOpen, setGuidelineOpen] = useState(false);
+  const [guidelineText, setGuidelineText] = useState<string | null>(null);
+  const [guidelineLoading, setGuidelineLoading] = useState(false);
+  const [guidelineError, setGuidelineError] = useState<string | null>(null);
 
   const quickPrompts = [
     {
@@ -99,7 +103,12 @@ export const ChatView: React.FC = () => {
     };
   }, [searchParams, selectedCompanyId]);
 
-  // Update URL search params when company changes
+  useEffect(() => {
+    setGuidelineOpen(false);
+    setGuidelineText(null);
+    setGuidelineError(null);
+  }, [selectedCompanyId]);
+
   const handleCompanyChange = (id: string) => {
     setSelectedCompanyId(id);
     if (id) {
@@ -112,6 +121,27 @@ export const ChatView: React.FC = () => {
   const selectedCompany = companies.find((c) => String(c.id) === String(selectedCompanyId));
   const activeGuideline = selectedCompany?.active_guideline ?? null;
   const hasGuidelines = activeGuideline != null;
+
+  const toggleGuideline = async () => {
+    if (!selectedCompanyId) return;
+    if (guidelineOpen) {
+      setGuidelineOpen(false);
+      return;
+    }
+    setGuidelineOpen(true);
+    setGuidelineLoading(true);
+    setGuidelineError(null);
+    try {
+      const rows = await api.companies.getGuidelines(selectedCompanyId);
+      const active =
+        rows.find((row) => row.version === activeGuideline?.version) ?? rows[0];
+      setGuidelineText(active?.content?.trim() || 'This version has no extracted text.');
+    } catch (err) {
+      setGuidelineError(getErrorMessage(err, 'Could not load the guideline.'));
+    } finally {
+      setGuidelineLoading(false);
+    }
+  };
 
   const handleGenerateGuidance = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,13 +273,22 @@ export const ChatView: React.FC = () => {
                         ) : null}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsUploadModalOpen(true)}
-                      className="text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 underline flex-shrink-0"
-                    >
-                      Replace
-                    </button>
+                    <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void toggleGuideline()}
+                        className="text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 underline"
+                      >
+                        {guidelineOpen ? 'Hide guideline' : 'View guideline'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsUploadModalOpen(true)}
+                        className="text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 underline"
+                      >
+                        Replace
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 space-y-2">
@@ -272,6 +311,23 @@ export const ChatView: React.FC = () => {
                     </button>
                   </div>
                 )
+              ) : null}
+
+              {guidelineOpen && hasGuidelines ? (
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-2">
+                    Text sent to the model
+                  </p>
+                  {guidelineLoading ? (
+                    <p className="text-xs text-gray-500">Loading guideline…</p>
+                  ) : guidelineError ? (
+                    <p className="text-xs text-red-700">{guidelineError}</p>
+                  ) : (
+                    <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs text-gray-800 leading-relaxed">
+                      {guidelineText}
+                    </pre>
+                  )}
+                </div>
               ) : null}
             </div>
           </div>
@@ -412,10 +468,10 @@ export const ChatView: React.FC = () => {
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-red-900 uppercase tracking-wider">
-                      Escalation Alert Banner &bull; Tier-2 Review Required
+                      Escalation required
                     </h4>
                     <p className="text-xs text-red-700 mt-0.5">
-                      This inquiry involves a critical dispute, fraud claim, or policy exception. Supervisor or senior tier approval is advised before dispatching communication.
+                      This reply was flagged for escalation. Read the internal guidance before sending anything to the customer.
                     </p>
                   </div>
                 </div>

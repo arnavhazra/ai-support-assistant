@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
+from app.deps import resolve_provider_kind
 from app.llm.base import LLMProviderError
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
@@ -51,12 +52,13 @@ def llm_provider_error_handler(request: Request, exc: LLMProviderError) -> JSONR
 
 @app.get("/health", tags=["health"])
 def health_check():
-    """Status, configured model, and whether chat will use the mock."""
-    mock_mode = settings.use_mock_llm or not settings.gemini_api_key
+    """Status, configured model, and which provider chat will call."""
+    provider = resolve_provider_kind()
     return {
         "status": "healthy",
         "project": settings.PROJECT_NAME,
         "gemini_model": settings.gemini_model,
         "use_mock_llm": settings.USE_MOCK_LLM,
-        "mock_mode": mock_mode,
+        "mock_mode": provider == "mock",
+        "provider": provider,
     }

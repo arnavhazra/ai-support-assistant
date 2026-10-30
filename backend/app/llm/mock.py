@@ -1,4 +1,5 @@
 from app.llm.base import AssistantReply
+from app.llm.prompts import guideline_opening_line
 
 _PREFIX_LEN = 80
 
@@ -14,21 +15,24 @@ class MockProvider:
         customer_message: str,
     ) -> AssistantReply:
         prefix = customer_message[:_PREFIX_LEN]
+        opening = guideline_opening_line(system_instruction)
         folded = customer_message.casefold()
         if "escalate" in folded or "legal" in folded:
             return AssistantReply(
                 recommended_response=f"I'm escalating this for you: {prefix}",
                 internal_guidance=(
-                    "This needs a human specialist. Do not invent a policy."
+                    "Mock mode. This needs a human specialist. Do not invent a policy. "
+                    f"Guideline begins: {opening}"
                 ),
-                citations=["Escalation policy"],
+                citations=[opening],
                 needs_escalation=True,
             )
         return AssistantReply(
             recommended_response=f"Thanks for your message: {prefix}",
             internal_guidance=(
-                f"Answer from the active guideline. Customer said: {prefix}"
+                "Mock mode. Answer from the active guideline. "
+                f"It begins: {opening}. Customer said: {prefix}"
             ),
-            citations=["Active guideline"],
+            citations=[opening],
             needs_escalation=False,
         )

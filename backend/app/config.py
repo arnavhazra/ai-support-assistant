@@ -21,10 +21,14 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
 
-    # Gemini & AI settings
+    # Gemini is the default provider. OpenRouter is the same interface
+    # with a different key, selected by LLM_PROVIDER=openrouter.
     GEMINI_API_KEY: str | None = None
-    GEMINI_MODEL: str = "gemini-3.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     USE_MOCK_LLM: bool = False
+    LLM_PROVIDER: str = "gemini"
+    OPENROUTER_API_KEY: str | None = None
+    OPENROUTER_MODEL: str = "google/gemini-2.5-flash"
 
     @property
     def gemini_api_key(self) -> str | None:
@@ -37,11 +41,31 @@ class Settings(BaseSettings):
     @property
     def gemini_model(self) -> str:
         model = (self.GEMINI_MODEL or "").strip()
-        return model or "gemini-3.5-flash"
+        return model or "gemini-3.5-flash-lite"
 
     @property
     def use_mock_llm(self) -> bool:
         return bool(self.USE_MOCK_LLM)
+
+    @property
+    def llm_provider(self) -> str:
+        value = (self.LLM_PROVIDER or "gemini").strip().lower()
+        if value in {"gemini", "openrouter", "mock"}:
+            return value
+        return "gemini"
+
+    @property
+    def openrouter_api_key(self) -> str | None:
+        raw = self.OPENROUTER_API_KEY
+        if raw is None:
+            return None
+        cleaned = raw.strip()
+        return cleaned or None
+
+    @property
+    def openrouter_model(self) -> str:
+        model = (self.OPENROUTER_MODEL or "").strip()
+        return model or "google/gemini-2.5-flash"
 
     # Comma-separated or a JSON list. NoDecode keeps pydantic-settings from
     # JSON-decoding the comma form before the validator runs.

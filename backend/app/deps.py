@@ -7,6 +7,7 @@ from app.db import get_db
 from app.llm.base import LLMProvider
 from app.llm.gemini import GeminiProvider
 from app.llm.mock import MockProvider
+from app.llm.openrouter import OpenRouterProvider
 from app.models import Company, User
 from app.security import decode_access_token
 
@@ -63,9 +64,29 @@ def get_verified_company(
     return company
 
 
-def get_llm_provider() -> LLMProvider:
-    """Use the mock when requested or when no Gemini key is configured."""
+def resolve_provider_kind() -> str:
+    """gemini, openrouter, or mock. One place so health and chat agree."""
     settings = get_settings()
-    if settings.use_mock_llm or not settings.gemini_api_key:
-        return MockProvider()
-    return GeminiProvider(api_key=settings.gemini_api_key, model=settings.gemini_model)
+    if settings.use_mock_llm or settings.llm_provider == "mock":
+        return "mock"
+    if settings.llm_provider == "openrouter":
+        return "openrouter" if settings.openrouter_api_key else "mock"
+    if settings.gemini_api_key:
+        return "gemini"
+    if settings.openrouter_api_key:
+        return "openrouter"
+    return "mock"
+
+
+def get_llm_provider() -> LLMProvider:
+    """Pick the provider from settings. A missing key falls through to the mock."""
+    settings = get_settings()
+    kind = resolve_provider_kind()
+    if kind == "gemini" and settings.gemini_api_key:
+        return GeminiProvider(api_key=settings.gemini_api_key, model=settings.gemini_model)
+    if kind == "openrouter" and settings.openrouter_api_key:
+        return OpenRouterProvider(
+            api_key=settings.openrouter_api_key,
+            model=settings.openrouter_model,
+        )
+    return MockProvider()

@@ -8,6 +8,7 @@ dependencies = [
     "alembic>=1.13.0",
     "fastapi>=0.115.0",
     "google-genai>=2.34.0",
+    "httpx>=0.28.1",
     "psycopg2-binary>=2.9.9",
     "pwdlib[argon2]>=0.2.1",
     "pydantic>=2.9.0",
@@ -21,7 +22,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "pytest>=9.2.0",
     "ruff>=0.17.3",
 ]

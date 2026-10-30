@@ -21,7 +21,9 @@ Seed loads two companies, Bookshop and VPN SaaS, from `bookshop_support_guidelin
 
 Postgres uses the demo account `postgres` / `postgres` and the database `support_assistant`. Those values match `.env.example`. Compose sets `DATABASE_URL` inside the backend container to the hostname `database`. The published port `5432` is for a host-side API.
 
-`GEMINI_MODEL` defaults to `gemini-3.5-flash`. `GEMINI_API_KEY` is read from the shell or from the gitignored root `.env`, and it defaults to empty. An empty key selects `MockProvider` even when `USE_MOCK_LLM` is `false`. Set `USE_MOCK_LLM=true` to force the mock while a key is present. Do not commit a real key.
+`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. `LLM_PROVIDER` is `gemini`, `openrouter`, or `mock`. Keys are read from the shell or from the gitignored root `.env`. An empty key for the selected provider selects `MockProvider` even when `USE_MOCK_LLM` is `false`. Set `USE_MOCK_LLM=true` to force the mock while a key is present. Do not commit a real key.
+
+The static HTML that shipped with the task is in `docs/ui-boilerplate/`. The running UI is the React app.
 
 `docker compose` is Compose V2. This machine's plugin may be installed as the `docker-compose` binary. Both read `docker-compose.yml`.
 
@@ -88,7 +90,7 @@ The provider must return `AssistantReply`: `recommended_response`, `internal_gui
 
 ### MockProvider when there is no key
 
-`get_llm_provider` in `deps.py` returns `MockProvider` when `USE_MOCK_LLM` is true or when `GEMINI_API_KEY` is missing or blank. The mock echoes a short prefix of the customer message and escalates when the text contains "escalate" or "legal". Tests override the same dependency and use in-memory SQLite, so pytest needs neither a key nor Postgres. `GET /health` reports `mock_mode`, which is true in either of those cases, plus the raw `use_mock_llm` flag and the configured model name. The navbar shows a Mock AI mode badge when `mock_mode` is true. Put a key in the environment and leave the flag false to call Gemini.
+`resolve_provider_kind` in `deps.py` returns `mock` when `USE_MOCK_LLM` is true, when `LLM_PROVIDER` is `mock`, or when the selected provider has no key. Otherwise `gemini` is the default, and `openrouter` is the same `LLMProvider` with a different client. If `LLM_PROVIDER` is `gemini` and that key is empty, an OpenRouter key is used before falling through to the mock. The mock echoes a short prefix of the customer message, cites the first line of the guideline in the prompt, and escalates when the text contains "escalate" or "legal". Tests override `get_llm_provider` and use in-memory SQLite, so pytest needs neither a key nor Postgres. `GET /health` reports `provider` and `mock_mode`. The navbar badge follows `provider`. Put a key in the environment and leave the flag false to call a real model.
 
 ### Bearer token in localStorage
 
@@ -100,7 +102,7 @@ List and detail queries for guidelines and chats are filtered by `company_id`. `
 
 ### Model id from the environment
 
-`GEMINI_MODEL` defaults to `gemini-3.5-flash` in `app/config.py` and in Compose. `GeminiProvider` passes `settings.gemini_model` into `generate_content`. The code does not embed a `2.0` or `2.5` model id. Changing model is an environment change and a process restart. Flash is the default because it is the model this project verified and it is fast enough for a live demo. If that id is retired, set `GEMINI_MODEL` to a current id from the Gemini model list and leave the call site alone.
+`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite` in `app/config.py` and in Compose. Flash-Lite is the default because a structured reply was verified on it and the free tier allows about 500 requests a day. `gemini-3.6-flash` is the fuller Flash model: set `GEMINI_MODEL` to that id when you want it. Full Flash on the free tier is about 20 requests a day, and during setup the 3.6 endpoint also returned a temporary high-demand 503. `gemini-3.5-flash` is deprecated and Google serves those requests as 3.6 Flash. `GeminiProvider` passes `settings.gemini_model` into `generate_content`. Changing model is an environment change and a process restart. `LLM_PROVIDER=openrouter` calls `OpenRouterProvider` in `llm/openrouter.py` with `OPENROUTER_MODEL` (default `google/gemini-2.5-flash`) and the same `AssistantReply` schema. That path was verified with a grounded Bookshop answer, and it is the switch when Gemini is unavailable. If an id is retired, change the environment variable and leave the call site alone.
 
 ## API
 
@@ -108,7 +110,7 @@ Every route below requires `Authorization: Bearer`, except `GET /health`.
 
 | Method | Path | Role |
 | --- | --- | --- |
-| `GET` | `/health` | Status, project name, `gemini_model`, `use_mock_llm` flag, and `mock_mode` |
+| `GET` | `/health` | Status, project name, `gemini_model`, `use_mock_llm`, `mock_mode`, and `provider` |
 | `POST` | `/api/auth/login` | OAuth2 form: `username` (email) and `password`. Returns a HS256 JWT |
 | `GET` | `/api/auth/me` | Current user |
 | `GET` | `/api/companies` | Companies, each with the highest guideline version and filename |

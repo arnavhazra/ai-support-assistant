@@ -212,6 +212,7 @@ export interface HealthStatus {
   gemini_model: string;
   use_mock_llm: boolean;
   mock_mode: boolean;
+  provider?: 'mock' | 'gemini' | 'openrouter' | string;
 }
 
 export const api = {

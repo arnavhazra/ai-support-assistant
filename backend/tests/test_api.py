@@ -27,6 +27,17 @@ def test_health_check(client):
     assert data["status"] == "healthy"
     assert "gemini_model" in data
     assert "mock_mode" in data
+    assert data["provider"] in {"mock", "gemini", "openrouter"}
+    assert data["mock_mode"] is (data["provider"] == "mock")
+
+
+def test_companies_and_guidelines_require_auth(client):
+    listing = client.get("/api/companies")
+    created = client.post("/api/companies", json={"name": "Closed"})
+    guidelines = client.get("/api/companies/1/guidelines")
+    assert listing.status_code == 401
+    assert created.status_code == 401
+    assert guidelines.status_code == 401
 
 
 def test_auth_login_json_is_rejected(client):
@@ -157,6 +168,20 @@ def test_upload_guideline_put_replacement(client, auth_headers):
     data = response.json()
     assert data["version"] == 2
     assert data["filename"] == "guide.md"
+
+
+def test_upload_guideline_too_large(client, auth_headers, monkeypatch):
+    from app.services import guidelines as guidelines_service
+
+    monkeypatch.setattr(guidelines_service.settings, "MAX_GUIDELINE_BYTES", 16)
+    files = {"file": ("big.txt", b"x" * 17, "text/plain")}
+    response = client.post(
+        "/api/companies/1/guidelines",
+        headers=auth_headers,
+        files=files,
+    )
+    assert response.status_code == 400
+    assert "limit" in response.json()["detail"].lower()
 
 
 def test_upload_guideline_empty_file(client, auth_headers):
