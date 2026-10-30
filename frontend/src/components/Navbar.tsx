@@ -142,13 +142,18 @@ export const Navbar: React.FC = () => {
           })}
 
           <div className="pt-4 pb-2 border-t border-gray-200 px-3">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold">
-                <UserIcon className="w-4 h-4" />
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold flex-shrink-0">
+                  <UserIcon className="w-4 h-4" />
+                </div>
+                <div className="text-sm min-w-0">
+                  <div className="font-medium text-gray-800 truncate">{user?.email || 'agent'}</div>
+                  <div className="text-xs text-gray-500">Active Support Agent</div>
+                </div>
               </div>
-              <div className="text-sm">
-                <div className="font-medium text-gray-800 truncate">{user?.email || 'agent'}</div>
-                <div className="text-xs text-gray-500">Active Support Agent</div>
+              <div className="flex-shrink-0">
+                <MockModeBadge />
               </div>
             </div>
             <button

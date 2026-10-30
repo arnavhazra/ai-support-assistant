@@ -69,8 +69,18 @@ export interface LoginResponse {
   user?: User;
 }
 
+export interface ModelInfo {
+  id: string;
+  name: string;
+  provider: string;
+  description: string;
+  is_available: boolean;
+  is_default: boolean;
+}
+
 export interface ChatRequest {
   customer_message: string;
+  model?: string;
 }
 
 export interface CreateCompanyRequest {

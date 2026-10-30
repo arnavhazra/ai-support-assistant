@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.deps import get_current_user, get_db, get_llm_provider, get_verified_company
 from app.llm.base import LLMProvider
+from app.llm.catalog import build_catalog_provider, is_model_key_available
+from app.llm.mock import MockProvider
 from app.models import Company, User
 from app.schemas import ChatInteractionRead, ChatRequest
 from app.services.assistant import create_chat_interaction
@@ -20,6 +23,17 @@ def create_chat(
     provider: LLMProvider = Depends(get_llm_provider),
 ) -> ChatInteractionRead:
     """Generate advice for one customer message and save the interaction."""
+    settings = get_settings()
+
+    if payload.model:
+        if not is_model_key_available(payload.model, settings):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"API key for model '{payload.model}' is not configured.",
+            )
+        if not isinstance(provider, MockProvider):
+            provider = build_catalog_provider(payload.model, settings)
+
     interaction = create_chat_interaction(
         db,
         company=company,

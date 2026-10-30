@@ -1,7 +1,16 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
+
+from app.llm.catalog import SUPPORTED_MODEL_IDS
 
 
 class OrmRead(BaseModel):
@@ -105,6 +114,21 @@ class CompanyDetail(CompanyRead):
 
 class ChatRequest(BaseModel):
     customer_message: str = Field(..., min_length=1)
+    model: str | None = None
+
+    @field_validator("model")
+    @classmethod
+    def validate_model(cls, v: str | None) -> str | None:
+        if v is not None:
+            clean = v.strip()
+            if not clean:
+                return None
+            if clean not in SUPPORTED_MODEL_IDS:
+                raise ValueError(
+                    f"Unsupported model '{clean}'. Supported models: {', '.join(SUPPORTED_MODEL_IDS)}"
+                )
+            return clean
+        return None
 
 
 class ChatInteractionRead(OrmRead):

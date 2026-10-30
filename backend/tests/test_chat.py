@@ -253,9 +253,59 @@ def test_chat_and_history_require_auth(client):
     )
     history = client.get("/api/interactions")
     detail = client.get("/api/interactions/1")
+    models = client.get("/api/models")
     assert chat.status_code == 401
     assert history.status_code == 401
     assert detail.status_code == 401
+    assert models.status_code == 401
+
+
+def test_list_models(client, auth_headers):
+    response = client.get("/api/models", headers=auth_headers)
+    assert response.status_code == 200
+    models = response.json()
+    assert len(models) >= 2
+    model_ids = [m["id"] for m in models]
+    assert "gemini-3.5-flash-lite" in model_ids
+    assert "google/gemini-2.5-flash" in model_ids
+    for m in models:
+        assert "name" in m
+        assert "provider" in m
+        assert "description" in m
+        assert "is_available" in m
+        assert "is_default" in m
+
+
+def test_chat_model_selection_validation(client, auth_headers, monkeypatch):
+    # 1. Unknown model returns 422
+    unknown = client.post(
+        "/api/companies/1/chat",
+        headers=auth_headers,
+        json={"customer_message": "Hello", "model": "nonexistent-model-xyz"},
+    )
+    assert unknown.status_code == 422
+    assert "Unsupported model" in unknown.text
+
+    # 2. Known model with missing key returns 400
+    settings = get_settings()
+    monkeypatch.setattr(settings, "USE_MOCK_LLM", False)
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", None)
+    missing_key = client.post(
+        "/api/companies/1/chat",
+        headers=auth_headers,
+        json={"customer_message": "Hello", "model": "google/gemini-2.5-flash"},
+    )
+    assert missing_key.status_code == 400
+    assert "API key for model 'google/gemini-2.5-flash' is not configured." in missing_key.json()["detail"]
+
+    # 3. Omitted model works with standard mock
+    ok = client.post(
+        "/api/companies/1/chat",
+        headers=auth_headers,
+        json={"customer_message": "Hello without model"},
+    )
+    assert ok.status_code == 200
+    assert ok.json()["customer_message"] == "Hello without model"
 
 
 def test_chat_validation_and_provider_errors(client, auth_headers):

@@ -4,6 +4,7 @@ import type {
   Guideline,
   Interaction,
   LoginResponse,
+  ModelInfo,
   PaginatedResponse,
   User,
 } from '../types/index.ts';
@@ -318,12 +319,29 @@ export const api = {
   },
 
   chat: {
-    async send(companyId: string | number, customerMessage: string): Promise<Interaction> {
+    async send(
+      companyId: string | number,
+      customerMessage: string,
+      model?: string,
+    ): Promise<Interaction> {
       const interaction = await apiFetch<Interaction>(`/api/companies/${companyId}/chat`, {
         method: 'POST',
-        body: JSON.stringify({ customer_message: customerMessage }),
+        body: JSON.stringify({
+          customer_message: customerMessage,
+          ...(model ? { model } : {}),
+        }),
       });
       return normalizeInteraction(interaction);
+    },
+  },
+
+  models: {
+    async list(): Promise<ModelInfo[]> {
+      const data = await apiFetch<ModelInfo[]>('/api/models');
+      if (!Array.isArray(data)) {
+        throw new ApiError('Unexpected models response from the server.', 500, data);
+      }
+      return data;
     },
   },
 

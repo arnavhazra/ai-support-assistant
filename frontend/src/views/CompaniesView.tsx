@@ -166,7 +166,7 @@ export const CompaniesView: React.FC = () => {
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                   {/* Left: Avatar + Title */}
                   <div className="flex items-start gap-4">
-                    <div className="flex-shrink-0 h-12 w-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center font-bold shadow-2xs">
+                    <div className="flex-shrink-0 h-12 w-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center font-bold shadow-sm">
                       <Building2 className="w-6 h-6" />
                     </div>
                     <div>
@@ -193,7 +193,7 @@ export const CompaniesView: React.FC = () => {
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <button
                       onClick={() => navigate(`/chat?company_id=${company.id}`)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-indigo-200 text-xs font-semibold rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-indigo-200 text-xs font-semibold rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors shadow-sm"
                     >
                       <MessageSquare className="w-3.5 h-3.5 text-indigo-600" />
                       Chat with Copilot
@@ -201,7 +201,7 @@ export const CompaniesView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedCompanyForUpload(company)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 text-xs font-semibold rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-colors shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 text-xs font-semibold rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-colors shadow-sm"
                     >
                       <Upload className="w-3.5 h-3.5 text-gray-500" />
                       {hasGuideline ? 'Replace Guidelines' : 'Upload Guidelines'}
@@ -210,7 +210,7 @@ export const CompaniesView: React.FC = () => {
                       type="button"
                       aria-expanded={versionsFor === String(company.id)}
                       onClick={() => void toggleVersions(company.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 text-xs font-semibold rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-colors shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 text-xs font-semibold rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-colors shadow-sm"
                     >
                       <FileText className="w-3.5 h-3.5 text-gray-500" />
                       Versions

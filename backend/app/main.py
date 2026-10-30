@@ -10,6 +10,7 @@ from app.routers.chat import router as chat_router
 from app.routers.companies import router as companies_router
 from app.routers.guidelines import router as guidelines_router
 from app.routers.interactions import router as interactions_router
+from app.routers.models import router as models_router
 
 settings = get_settings()
 
@@ -34,6 +35,7 @@ app.include_router(companies_router, prefix="/api/companies", tags=["companies"]
 app.include_router(guidelines_router, prefix="/api/companies", tags=["guidelines"])
 app.include_router(chat_router, prefix="/api/companies", tags=["chat"])
 app.include_router(interactions_router, prefix="/api/interactions", tags=["interactions"])
+app.include_router(models_router, prefix="/api/models", tags=["models"])
 
 
 @app.exception_handler(LLMProviderError)

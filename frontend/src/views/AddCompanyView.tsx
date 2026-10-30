@@ -155,7 +155,7 @@ export const AddCompanyView: React.FC = () => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Acme Cloud Corp"
-                  className="shadow-2xs focus:ring-indigo-500 focus:border-indigo-500 block w-full text-sm border-gray-300 rounded-lg p-2.5 border transition-colors"
+                  className="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full text-sm border-gray-300 rounded-lg p-2.5 border transition-colors"
                 />
               </div>
             </div>
@@ -175,7 +175,7 @@ export const AddCompanyView: React.FC = () => {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="e.g. B2B SaaS platform for developer analytics"
-                  className="shadow-2xs focus:ring-indigo-500 focus:border-indigo-500 block w-full text-sm border-gray-300 rounded-lg p-2.5 border transition-colors"
+                  className="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full text-sm border-gray-300 rounded-lg p-2.5 border transition-colors"
                 />
               </div>
             </div>
@@ -251,7 +251,7 @@ export const AddCompanyView: React.FC = () => {
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
               <Link
                 to="/companies"
-                className="inline-flex justify-center py-2.5 px-4 border border-gray-300 shadow-2xs text-sm font-semibold rounded-lg text-gray-700 bg-white hover:bg-gray-50 transition-colors"
+                className="inline-flex justify-center py-2.5 px-4 border border-gray-300 shadow-sm text-sm font-semibold rounded-lg text-gray-700 bg-white hover:bg-gray-50 transition-colors"
               >
                 Cancel
               </Link>

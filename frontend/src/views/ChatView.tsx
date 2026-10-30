@@ -19,7 +19,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { api, ApiError, getErrorMessage } from '../api/client.ts';
-import type { Company, Interaction } from '../types/index.ts';
+import type { Company, Interaction, ModelInfo } from '../types/index.ts';
 import { ChatLoadingSkeleton } from '../components/Skeleton.tsx';
 import { UploadModal } from '../components/UploadModal.tsx';
 import { MockModeBadge } from '../components/MockModeBadge.tsx';
@@ -40,6 +40,8 @@ export const ChatView: React.FC = () => {
   const [guidelineText, setGuidelineText] = useState<string | null>(null);
   const [guidelineLoading, setGuidelineLoading] = useState(false);
   const [guidelineError, setGuidelineError] = useState<string | null>(null);
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>('');
 
   const quickPrompts = [
     {
@@ -77,14 +79,22 @@ export const ChatView: React.FC = () => {
     let ignore = false;
     async function loadInitial() {
       try {
-        const data = await api.companies.list();
+        const [companiesData, modelsData] = await Promise.all([
+          api.companies.list(),
+          api.models.list().catch(() => [] as ModelInfo[]),
+        ]);
         if (!ignore) {
-          setCompanies(data);
+          setCompanies(companiesData);
+          setModels(modelsData);
+          if (modelsData.length > 0) {
+            const def = modelsData.find((m) => m.is_default) || modelsData[0];
+            setSelectedModel((prev) => prev || def.id);
+          }
           const paramCompanyId = searchParams.get('company_id');
-          if (paramCompanyId && data.some((c) => String(c.id) === paramCompanyId)) {
+          if (paramCompanyId && companiesData.some((c) => String(c.id) === paramCompanyId)) {
             setSelectedCompanyId(paramCompanyId);
-          } else if (data.length > 0 && !selectedCompanyId) {
-            setSelectedCompanyId(String(data[0].id));
+          } else if (companiesData.length > 0 && !selectedCompanyId) {
+            setSelectedCompanyId(String(companiesData[0].id));
           }
           setIsLoadingCompanies(false);
         }
@@ -103,14 +113,11 @@ export const ChatView: React.FC = () => {
     };
   }, [searchParams, selectedCompanyId]);
 
-  useEffect(() => {
+  const handleCompanyChange = (id: string) => {
+    setSelectedCompanyId(id);
     setGuidelineOpen(false);
     setGuidelineText(null);
     setGuidelineError(null);
-  }, [selectedCompanyId]);
-
-  const handleCompanyChange = (id: string) => {
-    setSelectedCompanyId(id);
     if (id) {
       setSearchParams({ company_id: id });
     } else {
@@ -161,7 +168,11 @@ export const ChatView: React.FC = () => {
     setIsGenerating(true);
 
     try {
-      const response = await api.chat.send(selectedCompanyId, customerMessage.trim());
+      const response = await api.chat.send(
+        selectedCompanyId,
+        customerMessage.trim(),
+        selectedModel || undefined,
+      );
       setCurrentResponse(response);
     } catch (err) {
       const missingGuideline = err instanceof ApiError && err.status === 409;
@@ -204,17 +215,17 @@ export const ChatView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="hidden md:flex items-center gap-3">
           <Link
             to="/history"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors shadow-sm"
           >
             <Clock className="w-4 h-4 text-gray-500" />
             <span>Interaction History</span>
           </Link>
           <Link
             to="/companies"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-md hover:bg-indigo-100 transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-md hover:bg-indigo-100 transition-colors shadow-sm"
           >
             <Building2 className="w-4 h-4 text-indigo-600" />
             <span>Manage Companies</span>
@@ -242,7 +253,7 @@ export const ChatView: React.FC = () => {
                   value={selectedCompanyId}
                   onChange={(e) => handleCompanyChange(e.target.value)}
                   disabled={isLoadingCompanies}
-                  className="w-full rounded-lg border-gray-300 shadow-2xs focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 py-2.5 px-3 text-sm border transition-colors"
+                  className="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 py-2.5 px-3 text-sm border transition-colors"
                 >
                   <option value="">-- Select a company --</option>
                   {companies.map((c) => (
@@ -304,7 +315,7 @@ export const ChatView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsUploadModalOpen(true)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-md text-xs font-semibold transition-colors shadow-2xs"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-md text-xs font-semibold transition-colors shadow-sm"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       Upload Guidelines Now
@@ -329,6 +340,33 @@ export const ChatView: React.FC = () => {
                   )}
                 </div>
               ) : null}
+
+              {/* Model Selection */}
+              {models.length > 0 && (
+                <div>
+                  <label htmlFor="model-select" className="block text-xs font-medium text-gray-700 mb-1 flex items-center justify-between">
+                    <span>AI Model</span>
+                    <span className="text-[11px] text-gray-500 font-normal">Provider & reasoning</span>
+                  </label>
+                  <select
+                    id="model-select"
+                    value={selectedModel}
+                    onChange={(e) => setSelectedModel(e.target.value)}
+                    className="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 py-2.5 px-3 text-sm border transition-colors"
+                  >
+                    {models.map((m) => (
+                      <option key={m.id} value={m.id} disabled={!m.is_available}>
+                        {m.name} {!m.is_available ? '(No API key)' : m.is_default ? '(Default)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {models.find((m) => m.id === selectedModel)?.description && (
+                    <p className="text-[11px] text-gray-500 mt-1 leading-snug">
+                      {models.find((m) => m.id === selectedModel)?.description}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -378,7 +416,7 @@ export const ChatView: React.FC = () => {
                   value={customerMessage}
                   onChange={(e) => setCustomerMessage(e.target.value)}
                   placeholder="e.g. Hi, I'm trying to connect to the VPN but I keep getting a Connection Failed error..."
-                  className="w-full rounded-lg border-gray-300 shadow-2xs focus:border-indigo-500 focus:ring-indigo-500 text-sm text-gray-900 p-3.5 border transition-colors leading-relaxed"
+                  className="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm text-gray-900 p-3.5 border transition-colors leading-relaxed"
                 />
               </div>
 
@@ -479,7 +517,7 @@ export const ChatView: React.FC = () => {
 
               <div className="p-6 space-y-6">
                 {/* 1. Recommended Response (Customer-Facing with 1-click Copy) */}
-                <div className="bg-indigo-50/40 rounded-xl border border-indigo-100 p-5 shadow-2xs">
+                <div className="bg-indigo-50/40 rounded-xl border border-indigo-100 p-5 shadow-sm">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <span className="px-2.5 py-0.5 bg-indigo-600 text-white rounded text-[11px] font-bold uppercase tracking-wider">
@@ -490,7 +528,7 @@ export const ChatView: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleCopyResponse}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200 shadow-2xs transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200 shadow-sm transition-colors"
                     >
                       {copied ? (
                         <>
@@ -511,7 +549,7 @@ export const ChatView: React.FC = () => {
                 </div>
 
                 {/* 2. Internal Agent Guidance (Notes, warnings, action items) */}
-                <div className="bg-amber-50/50 rounded-xl border border-amber-200/80 p-5 shadow-2xs">
+                <div className="bg-amber-50/50 rounded-xl border border-amber-200/80 p-5 shadow-sm">
                   <div className="flex items-center gap-2 mb-2.5">
                     <ShieldAlert className="w-4 h-4 text-amber-700" />
                     <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider">
@@ -536,10 +574,10 @@ export const ChatView: React.FC = () => {
                       {currentResponse.citations.map((citation, index) => (
                         <span
                           key={index}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200/80 text-gray-800 text-xs font-medium rounded-lg border border-gray-200 transition-colors"
+                          className="inline-flex items-start gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200/80 text-gray-800 text-xs font-medium rounded-lg border border-gray-200 transition-colors break-words max-w-full"
                         >
-                          <FileText className="w-3 h-3 text-indigo-600" />
-                          {citation}
+                          <FileText className="w-3.5 h-3.5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                          <span className="break-words">{citation}</span>
                         </span>
                       ))}
                     </div>

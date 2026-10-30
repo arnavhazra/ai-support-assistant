@@ -79,7 +79,7 @@ export const LoginView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleFillDemo}
-                className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 bg-white hover:bg-indigo-100/60 px-2.5 py-1 rounded-md border border-indigo-200 transition-colors shadow-2xs flex items-center gap-1"
+                className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 bg-white hover:bg-indigo-100/60 px-2.5 py-1 rounded-md border border-indigo-200 transition-colors shadow-sm flex items-center gap-1"
               >
                 {filledBadge ? (
                   <>
