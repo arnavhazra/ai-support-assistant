@@ -1,0 +1,29 @@
+# Backend: ruff, then pytest. Frontend: production build.
+# ruff is a dev dependency, so the API image still installs with --no-dev.
+
+stages:
+  - test
+
+backend:
+  stage: test
+  image: python:3.13-slim
+  variables:
+    UV_LINK_MODE: copy
+    PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  before_script:
+    - pip install --no-cache-dir uv
+    - cd backend
+    - uv sync --frozen
+  script:
+    - uv run ruff check
+    - uv run pytest
+
+frontend:
+  stage: test
+  image: node:22-bookworm
+  before_script:
+    - npm install -g pnpm@11.20.0
+    - cd frontend
+  script:
+    - pnpm install --frozen-lockfile
+    - pnpm build

@@ -1,0 +1,146 @@
+# Toptal AI Support Assistant
+
+A small support console for agents who answer customers at more than one company. Each company has versioned guidelines. The agent pastes a customer message, and the API returns a structured reply: text the agent can send, private guidance, citations from the guideline, and an escalation flag. FastAPI and PostgreSQL sit behind a React app. Gemini is the default model. If no API key is configured, a deterministic mock answers instead, so the app still runs.
+
+## Run with Docker
+
+From the repo root:
+
+```bash
+docker compose up --build
+```
+
+Open [http://localhost:3000](http://localhost:3000). The API is on [http://localhost:8000](http://localhost:8000), and `GET /health` does not require a token.
+
+Demo login, seeded on startup:
+
+- Email: `agent@screening.test`
+- Password: `ScreeningPass2026!`
+
+Seed loads two companies, Bookshop and VPN SaaS, from `bookshop_support_guidelines.txt` and `vpn_support_guidelines.txt` at the repo root. Those files stay at the root because `backend/app/seed.py` reads them from there. The backend image copies the same files so seed still finds them in the container.
+
+Postgres uses the demo account `postgres` / `postgres` and the database `support_assistant`. Those values match `.env.example`. Compose sets `DATABASE_URL` inside the backend container to the hostname `database`. The published port `5432` is for a host-side API.
+
+`GEMINI_MODEL` defaults to `gemini-3.5-flash`. `GEMINI_API_KEY` is read from the shell or from the gitignored root `.env`, and it defaults to empty. An empty key selects `MockProvider` even when `USE_MOCK_LLM` is `false`. Set `USE_MOCK_LLM=true` to force the mock while a key is present. Do not commit a real key.
+
+`docker compose` is Compose V2. This machine's plugin may be installed as the `docker-compose` binary. Both read `docker-compose.yml`.
+
+## Local development
+
+The API runs on SQLite when `DATABASE_URL` is unset. The default is `sqlite:///./support_assistant.db` under `backend/`. Alembic uses batch mode for SQLite, and the tests use an in-memory SQLite database. Postgres is what Compose runs.
+
+Backend, from `backend/`:
+
+```bash
+uv sync
+uv run alembic upgrade head
+uv run python seed.py
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Copy `backend/.env.example` to `backend/.env` if you want a key or a Postgres URL. The existing gitignored `.env` files are already present on this machine. Leave the key empty to stay on the mock.
+
+To point the host API at Compose Postgres, start only the database and set:
+
+```bash
+DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/support_assistant
+```
+
+Frontend, from `frontend/`:
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Vite serves [http://localhost:5173](http://localhost:5173) and proxies `/api` and `/health` to `http://localhost:8000`. Override the proxy target with `VITE_API_BASE_URL` if the API is elsewhere. The SPA calls relative `/api` URLs. In Docker, nginx on port 80 proxies `/api` to `http://backend:8000`, so the same client works in both places.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["React SPA, Bearer token"] --> API["FastAPI routers"]
+  API --> Deps["deps.py: current user, company, llm"]
+  API --> Svc["services: guidelines, assistant"]
+  Svc --> DB[(PostgreSQL or SQLite)]
+  Svc --> LLM["LLMProvider"]
+  LLM --> Gemini["GeminiProvider"]
+  LLM --> Mock["MockProvider"]
+```
+
+A chat request authenticates the token, loads the company or returns 404, loads the guideline with the highest version or returns 409, builds the prompt, calls the provider, validates `AssistantReply`, and saves a `ChatInteraction` with the guideline id, model name, and latency.
+
+Routers stay thin. `services/guidelines.py` checks type and the 5 MB limit, reads `.txt` and `.md` as UTF-8, reads `.pdf` with `pypdf`, hashes the bytes, and assigns the next version. `services/assistant.py` owns the prompt, the provider call, and the insert. `deps.py` owns the current user, company lookup, and provider choice. Company queries filter on `company_id`. "Active guideline" is `ORDER BY version DESC` plus the first row, in company reads and in the chat service. There is no `is_active` flag.
+
+## Decisions and trade-offs
+
+### Long context, with retrieval as a later step
+
+The system instruction includes the full guideline text. The sample guidelines are a few pages, so they fit in the context window, and citations can quote the same text the model just read. Chunking, embeddings, and a vector index would be extra machinery for a corpus this size, and they would add places to mis-retrieve a policy. The cost shows up when a guideline grows past the window or when token cost matters. That is the moment for `pgvector`, listed under next steps. Until then, one prompt is the whole policy path, and it is easy to open `llm/prompts.py` and read it aloud.
+
+### Sync routes and a sync session
+
+Every route, including login, is a plain `def` with a synchronous SQLAlchemy `Session`. FastAPI runs `def` routes in a thread pool, so the blocking database call and the synchronous `google-genai` client in `GeminiProvider.generate_advice` stay off the event loop. Login takes the OAuth2 password form (`username` is the email, `password` is the password). Putting a sync session inside an `async def` route would block the event loop, which is the bug this layout is built to avoid.
+
+### One JSON object, then a saved row
+
+The provider must return `AssistantReply`: `recommended_response`, `internal_guidance`, `citations`, and `needs_escalation`. Gemini is called with `response_mime_type` `application/json` and `response_schema` set to that model. Pydantic validates the object, and only then does `create_chat_interaction` commit the row, including latency. A token stream and a schema-constrained object complete at different times, so the row would have to wait for the stream anyway. The UI shows a loading skeleton during that wait. A later streaming pass can render `recommended_response` after the structured fields are already stored.
+
+### MockProvider when there is no key
+
+`get_llm_provider` in `deps.py` returns `MockProvider` when `USE_MOCK_LLM` is true or when `GEMINI_API_KEY` is missing or blank. The mock echoes a short prefix of the customer message and escalates when the text contains "escalate" or "legal". Tests override the same dependency and use in-memory SQLite, so pytest needs neither a key nor Postgres. `GET /health` reports `mock_mode`, which is true in either of those cases, plus the raw `use_mock_llm` flag and the configured model name. The navbar shows a Mock AI mode badge when `mock_mode` is true. Put a key in the environment and leave the flag false to call Gemini.
+
+### Bearer token in localStorage
+
+The SPA stores the JWT in `localStorage` under `toptal_auth_token` and sends `Authorization: Bearer` from `frontend/src/api/client.ts`. A 401 clears the token and sends the browser to `/login`. Any script on the origin can read `localStorage`, so a cross-site scripting bug would expose the token. An `httpOnly` cookie would keep the token out of JavaScript, and it would need CSRF protection plus matching cookie settings on the Vite proxy and on nginx. For this screening app the token is visible in one client file and easy to change live. The cookie is the production follow-up, once that origin story is fixed.
+
+### Company scoping, with membership as a later step
+
+List and detail queries for guidelines and chats are filtered by `company_id`. `get_verified_company` loads that company or returns 404, and any authenticated user can open any company. There is no membership table and no role check. The brief asks for data separated by company, and the current tenancy is that scoping. The next step is an association table and a membership check inside `get_verified_company`.
+
+### Model id from the environment
+
+`GEMINI_MODEL` defaults to `gemini-3.5-flash` in `app/config.py` and in Compose. `GeminiProvider` passes `settings.gemini_model` into `generate_content`. The code does not embed a `2.0` or `2.5` model id. Changing model is an environment change and a process restart. Flash is the default because it is the model this project verified and it is fast enough for a live demo. If that id is retired, set `GEMINI_MODEL` to a current id from the Gemini model list and leave the call site alone.
+
+## API
+
+Every route below requires `Authorization: Bearer`, except `GET /health`.
+
+| Method | Path | Role |
+| --- | --- | --- |
+| `GET` | `/health` | Status, project name, `gemini_model`, `use_mock_llm` flag, and `mock_mode` |
+| `POST` | `/api/auth/login` | OAuth2 form: `username` (email) and `password`. Returns a HS256 JWT |
+| `GET` | `/api/auth/me` | Current user |
+| `GET` | `/api/companies` | Companies, each with the highest guideline version and filename |
+| `POST` | `/api/companies` | Create `{ "name", "description"? }` |
+| `GET` | `/api/companies/{id}` | Company plus guideline summaries |
+| `POST` | `/api/companies/{id}/guidelines` | Multipart upload. Creates the next version. `.txt`, `.md`, `.pdf`, 5 MB |
+| `PUT` | `/api/companies/{id}/guideline` | Same upload path. This is how replace works |
+| `GET` | `/api/companies/{id}/guidelines` | Version history, newest first |
+| `POST` | `/api/companies/{id}/chat` | Body `{ "customer_message" }`. Returns the saved interaction |
+| `GET` | `/api/interactions` | `company_id`, `q`, `page`, `page_size`. Case-insensitive search, newest first |
+| `GET` | `/api/interactions/{id}` | Full interaction |
+
+Chat with no guideline returns 409. A Gemini outage or a bad model payload returns 502 or 503 with the detail `AI provider unavailable, try again`. The handler does not return the SDK message.
+
+The React routes are `/login`, `/chat`, `/companies`, `/companies/new`, and `/history`. History detail opens in a modal.
+
+## Tests and CI
+
+From `backend/`:
+
+```bash
+uv run ruff check
+uv run pytest
+```
+
+GitLab CI (`.gitlab-ci.yml`) runs `ruff check` and that suite on Python 3.13, then `pnpm install --frozen-lockfile` and `pnpm build` for the frontend. Ruff is a dev dependency, so the API image still installs with `uv sync --frozen --no-dev`. `Depends()`, `File()`, and `Query()` are ignored under rule B008 because that is how FastAPI declares dependencies.
+
+## Next steps
+
+- Per-user company access: an association table, and a membership check in `get_verified_company`.
+- Streaming the customer-ready text after the structured fields are saved.
+- `pgvector` when a guideline no longer fits in one prompt.
+- Registration, delete, CSV export, `.docx`, rate limits, and token usage. The seams are in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
+
+The screen-share script and the live-change drills are in that walkthrough.

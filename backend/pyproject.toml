@@ -1,0 +1,41 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "Toptal AI Support Assistant Backend Core"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.13.0",
+    "fastapi>=0.115.0",
+    "google-genai>=2.34.0",
+    "psycopg2-binary>=2.9.9",
+    "pwdlib[argon2]>=0.2.1",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.5.0",
+    "pyjwt>=2.9.0",
+    "pypdf>=5.0.0",
+    "python-multipart>=0.0.12",
+    "sqlalchemy>=2.0",
+    "uvicorn[standard]>=0.32.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+extend-exclude = ["alembic"]
+
+[tool.ruff.lint]
+# E/F: real mistakes. I: import order. UP: current syntax. B: bugbear.
+# B008 flags FastAPI's Depends(), File(), and Query() defaults, which are the intended style.
+ignore = ["B008"]
