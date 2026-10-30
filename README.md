@@ -113,17 +113,18 @@ Every route below requires `Authorization: Bearer`, except `GET /health`.
 | `GET` | `/health` | Status, project name, `gemini_model`, `use_mock_llm`, `mock_mode`, and `provider` |
 | `POST` | `/api/auth/login` | OAuth2 form: `username` (email) and `password`. Returns a HS256 JWT |
 | `GET` | `/api/auth/me` | Current user |
+| `GET` | `/api/models` | List available catalog models and configuration status |
 | `GET` | `/api/companies` | Companies, each with the highest guideline version and filename |
 | `POST` | `/api/companies` | Create `{ "name", "description"? }` |
 | `GET` | `/api/companies/{id}` | Company plus guideline summaries |
 | `POST` | `/api/companies/{id}/guidelines` | Multipart upload. Creates the next version. `.txt`, `.md`, `.pdf`, 5 MB |
 | `PUT` | `/api/companies/{id}/guideline` | Same upload path. This is how replace works |
 | `GET` | `/api/companies/{id}/guidelines` | Version history, newest first |
-| `POST` | `/api/companies/{id}/chat` | Body `{ "customer_message" }`. Returns the saved interaction |
+| `POST` | `/api/companies/{id}/chat` | Body `{ "customer_message", "model"? }`. Returns the saved interaction |
 | `GET` | `/api/interactions` | `company_id`, `q`, `page`, `page_size`. Case-insensitive search, newest first |
 | `GET` | `/api/interactions/{id}` | Full interaction |
 
-Chat with no guideline returns 409. A Gemini outage or a bad model payload returns 502 or 503 with the detail `AI provider unavailable, try again`. The handler does not return the SDK message.
+Chat with no guideline returns 409. The optional `model` field must be an ID from `backend/app/llm/catalog.py` (`gemini-3.5-flash-lite`, `google/gemini-2.5-flash`, `meta-llama/llama-3.3-70b-instruct`); omitted means the process default. A Gemini outage or a bad model payload returns 502 or 503 with the detail `AI provider unavailable, try again`. The handler does not return the SDK message.
 
 The React routes are `/login`, `/chat`, `/companies`, `/companies/new`, and `/history`. History detail opens in a modal.
 
@@ -143,6 +144,3 @@ GitLab CI (`.gitlab-ci.yml`) runs `ruff check` and that suite on Python 3.13, th
 - Per-user company access: an association table, and a membership check in `get_verified_company`.
 - Streaming the customer-ready text after the structured fields are saved.
 - `pgvector` when a guideline no longer fits in one prompt.
-- Registration, delete, CSV export, `.docx`, rate limits, and token usage. The seams are in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
-
-The screen-share script and the live-change drills are in that walkthrough.
