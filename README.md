@@ -2,6 +2,8 @@
 
 A small support console for agents who answer customers at more than one company. Each company has versioned guidelines. The agent pastes a customer message, and the API returns a structured reply: text the agent can send, private guidance, citations from the guideline, and an escalation flag. FastAPI and PostgreSQL sit behind a React app. Gemini is the default model. If no API key is configured, a deterministic mock answers instead, so the app still runs.
 
+![Support console](docs/assets/hero.png)
+
 ## Run with Docker
 
 From the repo root:

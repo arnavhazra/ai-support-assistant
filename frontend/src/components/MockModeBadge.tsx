@@ -18,11 +18,11 @@ function loadProvider(): Promise<string> {
 
 const LABELS: Record<string, { text: string; className: string }> = {
   mock: {
-    text: 'Mock AI mode',
+    text: 'Demo provider',
     className: 'bg-amber-100 text-amber-800 border-amber-200',
   },
   live: {
-    text: 'Live AI',
+    text: 'Live provider',
     className: 'bg-indigo-100 text-indigo-700 border-indigo-200',
   },
 };

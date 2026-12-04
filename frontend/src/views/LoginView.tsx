@@ -74,7 +74,7 @@ export const LoginView: React.FC = () => {
             <div className="flex items-center justify-between">
               <span className="font-semibold text-indigo-900 flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-indigo-600" />
-                Screening Demo Credentials:
+                Local demo credentials:
               </span>
               <button
                 type="button"
