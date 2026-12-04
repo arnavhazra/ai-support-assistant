@@ -6,7 +6,7 @@ Email security concerns to work.arvhaz@gmail.com with the affected endpoint and 
 
 ## Scope
 
-The repository is a local and Docker-compose support-console demonstration. Empty provider keys select the deterministic mock provider. Production deployment requires a non-default JWT secret, isolated customer databases or tenant controls, rate limiting, secure cookie or equivalent token handling, provider key rotation, audit retention, and explicit company membership authorization.
+The repository is a local and Docker-compose support-console demonstration. Empty provider keys select the deterministic mock provider. Production deployment fails closed when `APP_ENV=production` still uses the development JWT secret. Production deployment also requires, isolated customer databases or tenant controls, rate limiting, secure cookie or equivalent token handling, provider key rotation, audit retention, and explicit company membership authorization.
 
 ## Boundary
 

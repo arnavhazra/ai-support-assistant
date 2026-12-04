@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     )
 
     PROJECT_NAME: str = "Toptal AI Support Assistant"
+    APP_ENV: str = "development"
     DATABASE_URL: str = "sqlite:///./support_assistant.db"
 
     # JWT Authentication
@@ -79,6 +80,18 @@ class Settings(BaseSettings):
     # Guidelines upload limit (5 MB ceiling per plan)
     MAX_GUIDELINE_BYTES: int = 5 * 1024 * 1024
 
+    @field_validator("APP_ENV", mode="before")
+    @classmethod
+    def validate_app_env(cls, v: str) -> str:
+        value = (v or "development").strip().lower()
+        if value not in {"development", "test", "production"}:
+            return "development"
+        return value
+
+    def validate_production_configuration(self) -> None:
+        if self.APP_ENV == "production" and "screening-dev-jwt-secret" in self.JWT_SECRET_KEY:
+            raise ValueError("JWT_SECRET_KEY must be replaced in production")
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def assemble_db_connection(cls, v: str) -> str:
@@ -108,4 +121,6 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    settings.validate_production_configuration()
+    return settings
