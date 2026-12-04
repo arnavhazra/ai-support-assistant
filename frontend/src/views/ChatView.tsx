@@ -360,7 +360,7 @@ export const ChatView: React.FC = () => {
                       className="w-full appearance-none rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white text-gray-900 py-2.5 pl-3 pr-10 text-sm border transition-colors"
                     >
                       {!models.some((m) => m.is_available) && (
-                        <option value="">Mock reply (no API key)</option>
+                        <option value="">Demo reply (no API key)</option>
                       )}
                       {models.map((m) => (
                         <option key={m.id} value={m.id} disabled={!m.is_available}>
@@ -386,7 +386,7 @@ export const ChatView: React.FC = () => {
           <div className="bg-white shadow-sm rounded-xl p-5 border border-gray-200">
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-              Quick Sample Prompts
+              Quick customer prompts
             </h3>
             <div className="space-y-2">
               {quickPrompts.map((qp, idx) => (

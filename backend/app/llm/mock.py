@@ -21,7 +21,7 @@ class MockProvider:
             return AssistantReply(
                 recommended_response=f"I'm escalating this for you: {prefix}",
                 internal_guidance=(
-                    "Mock mode. This needs a human specialist. Do not invent a policy. "
+                    "Demo provider mode. This needs a human specialist. Do not invent a policy. "
                     f"Guideline begins: {opening}"
                 ),
                 citations=[opening],
@@ -30,7 +30,7 @@ class MockProvider:
         return AssistantReply(
             recommended_response=f"Thanks for your message: {prefix}",
             internal_guidance=(
-                "Mock mode. Answer from the active guideline. "
+                "Demo provider mode. Answer from the active guideline. "
                 f"It begins: {opening}. Customer said: {prefix}"
             ),
             citations=[opening],

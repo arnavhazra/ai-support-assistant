@@ -392,7 +392,7 @@ def test_mock_provider_is_deterministic():
     assert normal == again
     assert normal.needs_escalation is False
     assert normal.citations == ["Refunds within 30 days."]
-    assert "Mock mode" in normal.internal_guidance
+    assert "Demo provider mode" in normal.internal_guidance
     assert "Where is my package?" in normal.recommended_response
 
     escalated = provider.generate_advice(instruction, "LEGAL review")

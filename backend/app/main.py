@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import get_settings
 from app.deps import resolve_provider_kind
@@ -19,6 +20,15 @@ app = FastAPI(
     description="Multi-company AI customer support assistant with guideline versioning and structured responses.",
     version="1.0.0",
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 # CORS middleware configuration
 app.add_middleware(
@@ -64,3 +74,22 @@ def health_check():
         "mock_mode": provider == "mock",
         "provider": provider,
     }
+
+@app.get("/healthz", tags=["health"])
+def healthz():
+    return health_check()
+
+
+@app.get("/readyz", tags=["health"])
+def readyz():
+    from sqlalchemy import text
+
+    from app.db import SessionLocal
+
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return JSONResponse(status_code=503, content={"status": "not_ready", "database": "unavailable"})
+    return {"status": "ready", "database": "available"}
+
